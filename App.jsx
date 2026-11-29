@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowDownRight,
@@ -12,8 +12,10 @@ import {
   Droplets,
   Heart,
   LogOut,
+  Moon,
   Plus,
   Sparkles,
+  Sun,
   X,
 } from "lucide-react";
 import { buildMonthlySeries } from "./chartData.js";
@@ -70,6 +72,7 @@ function BrandMark() {
 
 function App() {
   const [token, setToken] = useState(() => localStorage.getItem("sweety_token"));
+  const [theme, setTheme] = useState(() => localStorage.getItem("sweety_theme") === "dark" ? "dark" : "light");
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(Boolean(localStorage.getItem("sweety_token")));
   const [authMode, setAuthMode] = useState("login");
@@ -81,6 +84,9 @@ function App() {
   const [pageError, setPageError] = useState("");
   const [modal, setModal] = useState(null);
   const [dashboardEntering, setDashboardEntering] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+  const accountMenuButtonRef = useRef(null);
 
   const api = useCallback(async (path, options = {}) => {
     const controller = new AbortController();
@@ -156,6 +162,27 @@ function App() {
 
   useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    function handleMenuDismiss(event) {
+      if (event.type === "keydown") {
+        if (event.key !== "Escape") return;
+        setAccountMenuOpen(false);
+        accountMenuButtonRef.current?.focus();
+        return;
+      }
+      if (!accountMenuRef.current?.contains(event.target)) setAccountMenuOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handleMenuDismiss);
+    document.addEventListener("keydown", handleMenuDismiss);
+    return () => {
+      document.removeEventListener("pointerdown", handleMenuDismiss);
+      document.removeEventListener("keydown", handleMenuDismiss);
+    };
+  }, [accountMenuOpen]);
+
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
@@ -178,10 +205,17 @@ function App() {
   function signOut() {
     localStorage.removeItem("sweety_token");
     setDashboardEntering(false);
+    setAccountMenuOpen(false);
     setToken(null);
     setUser(null);
     setReadings([]);
     setReport(null);
+  }
+
+  function toggleTheme() {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    localStorage.setItem("sweety_theme", nextTheme);
+    setTheme(nextTheme);
   }
 
   async function saveReading(form) {
@@ -232,15 +266,49 @@ function App() {
   );
 
   return (
-    <div className={`app-shell${dashboardEntering ? " dashboard-entering" : ""}`}>
+    <div className={`app-shell theme-${theme}${dashboardEntering ? " dashboard-entering" : ""}`}>
       <header className="topbar">
         <a className="brand" href="#" aria-label="Sweety home">
           <BrandMark />
           <span>sweety<span className="brand-period">.</span></span>
         </a>
         <div className="topbar-right">
-          <div className="user-chip"><span className="avatar">{user.name?.charAt(0).toUpperCase()}</span><span>{user.name}</span><ChevronDown size={15} /></div>
-          <button className="icon-button logout-button" type="button" onClick={signOut} aria-label="Log out" title="Log out"><LogOut size={17} /></button>
+          <button
+            className="theme-toggle"
+            type="button"
+            role="switch"
+            aria-checked={theme === "dark"}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            onClick={toggleTheme}
+          >
+            <span className="theme-toggle-thumb">
+              {theme === "dark" ? <Moon size={13} /> : <Sun size={13} />}
+            </span>
+          </button>
+          <div className="account-menu" ref={accountMenuRef}>
+            <button
+              className="user-chip"
+              type="button"
+              ref={accountMenuButtonRef}
+              aria-expanded={accountMenuOpen}
+              aria-controls={accountMenuOpen ? "account-dropdown" : undefined}
+              onClick={() => setAccountMenuOpen((open) => !open)}
+            >
+              <span className="avatar">{user.name?.charAt(0).toUpperCase()}</span>
+              <span>{user.name}</span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </button>
+            {accountMenuOpen && (
+              <div className="account-dropdown" id="account-dropdown">
+                <p className="account-dropdown-email">{user.email}</p>
+                <button className="account-dropdown-logout" type="button" onClick={signOut}>
+                  <LogOut size={16} />
+                  <span>Log out</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -250,6 +318,15 @@ function App() {
             <p className="eyebrow">{prettyDate(today, { weekday: "long", month: "long", day: "numeric" })}</p>
             <h1>{greeting}, {user.name?.split(" ")[0]} <span className="wave">✦</span></h1>
             <p className="welcome-copy">A little check-in goes a long way. How are you feeling today?</p>
+          </div>
+          <div className="welcome-art" aria-hidden="true">
+            <div className="welcome-orbit"><Activity size={37} /></div>
+            <div className="welcome-art-card">
+              <span className="welcome-art-label"><i /> DAILY RHYTHM</span>
+              <div className="welcome-art-bars"><i /><i /><i /><i /><i /><i /><i /></div>
+              <span className="welcome-art-footer"><i /><i /><i /></span>
+            </div>
+            <span className="welcome-art-sparkle">✧</span>
           </div>
           <button className="primary-button add-reading-top" type="button" onClick={() => setModal({ reading: null })}>
             <Plus size={18} strokeWidth={2.5} /> Add a reading
@@ -307,6 +384,17 @@ function App() {
                 <span className="empty-illustration"><Droplets size={23} /></span>
                 <strong>No readings just yet</strong>
                 <span>When you check in, your readings will show up here.</span>
+                <div className="empty-day-guide">
+                  <p className="empty-day-guide-label">FOUR DAILY CHECK-IN MOMENTS</p>
+                  <ul className="empty-day-slots">
+                    {slots.map((slot, index) => (
+                      <li className="empty-day-slot" key={slot.value}>
+                        <span className={`empty-day-slot-marker slot-${index}`} aria-hidden="true">{slot.icon}</span>
+                        <span>{slot.short}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
                 <button className="secondary-button" type="button" onClick={() => setModal({ reading: null })}><Plus size={16} /> Add your first reading</button>
               </div>
             )}
@@ -360,6 +448,7 @@ function App() {
               </>
             ) : (
               <div className="report-empty">
+                <span className="report-empty-visual" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
                 <span className="report-empty-icon"><Activity size={21} /></span>
                 <strong>No data for this period</strong>
                 <span>Once you add a reading, your report will appear here.</span>
@@ -410,35 +499,35 @@ function AuthScreen({ mode, setMode, onSubmit }) {
       <div className="auth-left">
         <a className="brand auth-brand" href="#"><BrandMark /><span>sweety<span className="brand-period">.</span></span></a>
         <div className="auth-message">
-          <span className="auth-overline"><span /> YOUR HEALTH, A LITTLE CLOSER</span>
-          <h1>Small check-ins.<br /><span>Big peace of mind.</span></h1>
-          <p>Keep your glucose journey in one gentle, easy-to-understand place.</p>
+            <span className="auth-overline"><span /> YOUR NUMBERS, IN YOUR OWN RHYTHM</span>
+            <h1>Your glucose log,<br /><span>at your own pace.</span></h1>
+            <p>A personal place for readings, routines, and the small details you want to remember.</p>
           <div className="auth-preview">
-            <div className="preview-top"><span><Droplets size={16} /> YOUR DAILY SNAPSHOT</span><span className="preview-day">TODAY</span></div>
+              <div className="preview-top"><span><Droplets size={16} /> A SAMPLE CHECK-IN</span><span className="preview-day">EXAMPLE</span></div>
             <div className="preview-value">112 <small>mg/dl</small></div>
-            <div className="preview-bottom"><span className="preview-pill"><Check size={12} /> Looking good</span><span>2 readings today</span></div>
+              <div className="preview-bottom"><span className="preview-pill"><Check size={12} /> Example entry</span><span>Sample reading</span></div>
             <div className="preview-bars"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
           </div>
-          <div className="auth-promise"><span className="promise-icon"><Heart size={14} fill="currentColor" /></span>Your health data is private and just for you.</div>
+            <div className="auth-promise"><span className="promise-icon"><Heart size={14} fill="currentColor" /></span>Private by design. Your health data stays yours.</div>
         </div>
-        <div className="auth-copyright">A softer way to stay in the know.</div>
+          <div className="auth-copyright">Your log. Your pace. No pressure.</div>
         <div className="auth-orb orb-one" /><div className="auth-orb orb-two" />
       </div>
       <div className="auth-right">
         <div className="auth-form-wrap">
           <div className="mobile-auth-brand"><BrandMark />sweety<span className="brand-period">.</span></div>
-          <span className="form-eyebrow">{registering ? "LET’S GET STARTED" : "WELCOME BACK"}</span>
-          <h2>{registering ? "Create your account" : "Welcome back"}</h2>
-          <p className="form-subtitle">{registering ? "A calmer relationship with your numbers starts here." : "Your health journey is right where you left it."}</p>
+          <span className="form-eyebrow">{registering ? "START YOUR SWEETY LOG" : "YOUR LOG IS READY"}</span>
+          <h2>{registering ? "Make this space yours." : "Welcome back to your log."}</h2>
+          <p className="form-subtitle">{registering ? "A personal home for the readings, dates, and routines you want to keep together." : "Pick up where you left off, one entry at a time."}</p>
           <form onSubmit={submit} className="auth-form">
             {registering && <label>Your name<input autoComplete="name" placeholder="e.g. Jamie Parker" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required minLength={2} /></label>}
             <label>Email address<input type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
             <label>Password<input type="password" autoComplete={registering ? "new-password" : "current-password"} placeholder={registering ? "At least 8 characters" : "Enter your password"} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} required minLength={registering ? 8 : undefined} /></label>
             {error && <div className="form-error" role="alert">{error}</div>}
-            <button type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? "One moment…" : registering ? "Create my account" : "Log in"}<ChevronRight size={18} /></button>
+            <button type="submit" className="primary-button auth-submit" disabled={busy}>{busy ? "One moment…" : registering ? "Create my Sweety log" : "Log in"}<ChevronRight size={18} /></button>
           </form>
-          <div className="auth-switch">{registering ? "Already have an account?" : "New to Sweety?"}<button type="button" onClick={() => { setError(""); setMode(registering ? "login" : "register"); }}>{registering ? "Log in" : "Create an account"}</button></div>
-          <div className="auth-privacy"><span className="privacy-lock">⌑</span> Your information is private, secure, and never shared.</div>
+          <div className="auth-switch">{registering ? "Already have a Sweety log?" : "Just finding Sweety?"}<button type="button" onClick={() => { setError(""); setMode(registering ? "login" : "register"); }}>{registering ? "Log in" : "Create your log"}</button></div>
+          <div className="auth-privacy"><span className="privacy-lock">⌑</span> Your personal log is private and only for you.</div>
         </div>
       </div>
     </div>
