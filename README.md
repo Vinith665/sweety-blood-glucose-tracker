@@ -99,3 +99,15 @@ npm test
 ```
 
 The unit tests cover date ranges, reading validation and summaries, and monthly chart data. They do not require a running database.
+
+
+
+## Notes
+If I had more time, I'd:
+
+- Ask a few people who track their glucose to try it, then fix the parts they find confusing or repetitive.
+- Make the phone layout better and check that everything works with a keyboard and screen reader.
+- Add gentle reminders people can schedule or turn off. I wouldn't send notifications unless someone asks for them.
+- Make a calendar view that helps people notice their own routines and missed check-ins, without pretending to give medical advice.
+- Let people download their readings as a CSV or a simple report they can take to an appointment.
+- Add clearer backup and account options so people know what happens to their health information.
